@@ -1,32 +1,199 @@
 <!DOCTYPE html>
-<html>
-   <body>
-       <video autoplay loop width="100%">
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loading...</title>
+  <style>
+    /* Reset margins and make the viewport a sleek, full-bleed dark canvas */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-    <source src="https://github.com/avpxxd/CAR/raw/refs/heads/main/coolanimegirl.webm" type="video/webm">
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background-color: #09090b;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-    Sorry, your browser doesn't support embedded videos.
-</video>
-      <script>
-         // Change the variables below to your liking
-         const currentURL = "coolanimegirl.webm";
-         const pageTitle = "Loading...";
-         // End of changable variables
-         
-         function setTitle() {
-            document.title = pageTitle;
-         }
-         
-         function redirect() {
-            window.location.href = currentURL;
-         }
-         
-         function onload() {
-            setTitle();
-            redirect();
-         }
-         
-         window.onload = onload();
-       </script>
-   </body>
+    /* Fullscreen-ready container that captures clicks and taps anywhere */
+    .player-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      background-color: #000;
+    }
+
+    /* Responsive video sizing */
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="playerContainer" class="player-container" role="button" tabindex="0" aria-label="Enter fullscreen video">
+    <!--
+      muted + playsinline ensures autoplay works reliably across modern desktop and mobile browsers.
+      Audio can be unmuted automatically on the first click/tap interaction.
+    -->
+    <video id="mainVideo" autoplay loop muted playsinline>
+      <source src="https://github.com/avpxxd/CAR/raw/refs/heads/main/coolanimegirl.webm" type="video/webm" />
+      Sorry, your browser doesn't support embedded videos.
+    </video>
+  </div>
+
+  <script>
+    // Change the variables below to your liking
+    const pageTitle = "Loading...";
+    // End of changeable variables
+
+    const container = document.getElementById("playerContainer");
+    const video = document.getElementById("mainVideo");
+
+    /**
+     * Updates the document title.
+     */
+    function setTitle() {
+      document.title = pageTitle;
+    }
+
+    /**
+     * Checks whether the document is currently in fullscreen mode.
+     */
+    function isFullscreenActive() {
+      return Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement
+      );
+    }
+
+    /**
+     * Locks the Escape key using the Keyboard Lock API (Chromium browsers)
+     * so a quick tap won't exit fullscreen—the user must press and hold Escape.
+     */
+    async function lockEscapeKey() {
+      if (navigator.keyboard && typeof navigator.keyboard.lock === "function") {
+        try {
+          await navigator.keyboard.lock(["Escape"]);
+        } catch (err) {
+          console.warn("Unable to lock Escape key:", err);
+        }
+      }
+    }
+
+    /**
+     * Releases the keyboard lock when leaving fullscreen.
+     */
+    function unlockEscapeKey() {
+      if (navigator.keyboard && typeof navigator.keyboard.unlock === "function") {
+        try {
+          navigator.keyboard.unlock();
+        } catch (err) {
+          console.warn("Unable to unlock keyboard:", err);
+        }
+      }
+    }
+
+    /**
+     * Requests fullscreen mode across desktop and mobile browsers.
+     * Falls back to iOS Safari's native video fullscreen API when needed.
+     */
+    async function enterFullscreen() {
+      try {
+        if (container.requestFullscreen) {
+          await container.requestFullscreen();
+        } else if (container.webkitRequestFullscreen) {
+          await container.webkitRequestFullscreen();
+        } else if (container.mozRequestFullScreen) {
+          await container.mozRequestFullScreen();
+        } else if (container.msRequestFullscreen) {
+          await container.msRequestFullscreen();
+        } else if (video.webkitEnterFullscreen) {
+          // iOS Safari fallback for HTML5 <video> elements
+          video.webkitEnterFullscreen();
+        }
+
+        if (isFullscreenActive()) {
+          await lockEscapeKey();
+        }
+      } catch (err) {
+        console.warn("Unable to enter fullscreen:", err);
+      }
+    }
+
+    /**
+     * Keeps the Escape key lock synced with the browser's fullscreen state.
+     */
+    function handleFullscreenChange() {
+      if (isFullscreenActive()) {
+        lockEscapeKey();
+      } else {
+        unlockEscapeKey();
+      }
+    }
+
+    /**
+     * Handles click/tap interaction: ensures playback, unmutes audio,
+     * and enters fullscreen mode if not already active.
+     */
+    async function handleInteraction() {
+      // Unmute and ensure video is playing upon user gesture
+      try {
+        if (video.muted) {
+          video.muted = false;
+        }
+        if (video.paused) {
+          await video.play();
+        }
+      } catch (err) {
+        console.warn("Playback interaction warning:", err);
+      }
+
+      if (!isFullscreenActive()) {
+        await enterFullscreen();
+      }
+    }
+
+    // Bind click (covers both mouse click and mobile tap) and keyboard accessibility
+    container.addEventListener("click", handleInteraction);
+    container.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        handleInteraction();
+      }
+    });
+
+    // Prevent accidental single-press Escape handling while fullscreen is active
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isFullscreenActive()) {
+        event.preventDefault();
+      }
+    });
+
+    // Sync keyboard lock whenever fullscreen state changes
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+    document.addEventListener("mozfullscreenchange", handleFullscreenChange);
+    document.addEventListener("MSFullscreenChange", handleFullscreenChange);
+
+    // Initialize page title once DOM is ready
+    window.addEventListener("load", setTitle);
+  </script>
+</body>
 </html>
